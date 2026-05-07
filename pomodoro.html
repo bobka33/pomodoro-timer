@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄钟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+    user-select: none;
+  }
+  .container {
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(20px);
+    border-radius: 24px;
+    padding: 40px;
+    width: 400px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .modes {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 30px;
+  }
+  .mode-btn {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(255,255,255,0.06);
+    color: #7f8c8d;
+  }
+  .mode-btn:hover { background: rgba(255,255,255,0.12); }
+  .mode-btn.active { color: #fff; }
+  .mode-btn.work.active { background: #e74c3c; box-shadow: 0 4px 15px rgba(231,76,60,0.4); }
+  .mode-btn.break.active { background: #2ecc71; box-shadow: 0 4px 15px rgba(46,204,113,0.4); }
+  .mode-btn.long.active { background: #3498db; box-shadow: 0 4px 15px rgba(52,152,219,0.4); }
+
+  .timer-circle {
+    position: relative;
+    width: 260px; height: 260px;
+    margin: 0 auto 20px;
+  }
+  .timer-circle svg {
+    transform: rotate(-90deg);
+    width: 100%; height: 100%;
+  }
+  .timer-circle .bg {
+    fill: none;
+    stroke: rgba(255,255,255,0.06);
+    stroke-width: 6;
+  }
+  .timer-circle .progress {
+    fill: none;
+    stroke: #e74c3c;
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s ease;
+  }
+  .timer-text {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .timer-text .time {
+    font-size: 60px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer-text .status {
+    font-size: 14px;
+    color: #95a5a6;
+    margin-top: 4px;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .ctrl-btn {
+    padding: 12px 36px;
+    border: none;
+    border-radius: 30px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: #0f3460;
+    color: #fff;
+  }
+  .ctrl-btn:hover { background: #1a5276; transform: translateY(-1px); }
+  .ctrl-btn.secondary {
+    background: rgba(255,255,255,0.06);
+    padding: 12px 24px;
+  }
+  .ctrl-btn.secondary:hover { background: rgba(255,255,255,0.12); }
+
+  .stats {
+    text-align: center;
+    color: #7f8c8d;
+    font-size: 14px;
+    margin: 15px 0;
+  }
+  .stats span { color: #f1c40f; font-weight: 600; }
+
+  .settings-toggle {
+    display: block;
+    margin: 10px auto 0;
+    background: none;
+    border: none;
+    color: #7f8c8d;
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.3s;
+  }
+  .settings-toggle:hover { color: #bdc3c7; }
+
+  .settings-panel {
+    margin-top: 15px;
+    padding: 20px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 16px;
+    display: none;
+  }
+  .settings-panel.open { display: block; }
+  .settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .settings-row:last-child { margin-bottom: 0; }
+  .settings-row label { font-size: 14px; color: #bdc3c7; }
+  .settings-row input {
+    width: 65px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    color: #fff;
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+  }
+  .settings-row input:focus { border-color: #3498db; }
+  .settings-save {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px;
+    border: none;
+    border-radius: 10px;
+    background: #3498db;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .settings-save:hover { background: #2980b9; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="modes">
+    <button class="mode-btn work active" data-mode="work">工作</button>
+    <button class="mode-btn break" data-mode="break">休息</button>
+    <button class="mode-btn long" data-mode="long_break">长休</button>
+  </div>
+
+  <div class="timer-circle">
+    <svg viewBox="0 0 260 260">
+      <circle class="bg" cx="130" cy="130" r="115"/>
+      <circle class="progress" cx="130" cy="130" r="115"
+        stroke-dasharray="722.57" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-text">
+      <div class="time" id="timerDisplay">25:00</div>
+      <div class="status" id="statusDisplay">准备开始</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="mainBtn">开始</button>
+    <button class="ctrl-btn secondary" id="resetBtn">重置</button>
+  </div>
+
+  <div class="stats">
+    🍅 今日完成: <span id="pomoCount">0</span> 个番茄
+  </div>
+
+  <button class="settings-toggle" id="settingsToggle">⚙ 设置</button>
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-row">
+      <label>工作时间 (分钟)</label>
+      <input type="number" id="inputWork" min="1" max="120">
+    </div>
+    <div class="settings-row">
+      <label>短休息 (分钟)</label>
+      <input type="number" id="inputShort" min="1" max="60">
+    </div>
+    <div class="settings-row">
+      <label>长休息 (分钟)</label>
+      <input type="number" id="inputLong" min="1" max="120">
+    </div>
+    <button class="settings-save" id="settingsSave">保存</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'pomodoro_config';
+const CIRCUMFERENCE = 2 * Math.PI * 115; // ~722.57
+
+const defaultConfig = () => ({
+  work: 25, shortBreak: 5, longBreak: 15, completed: 0
+});
+
+let config = { ...defaultConfig() };
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) config = { ...defaultConfig(), ...JSON.parse(saved) };
+} catch (e) {}
+
+let mode = 'work';
+let state = 'idle'; // idle | running | paused
+let remaining = config.work * 60;
+let total = config.work * 60;
+let intervalId = null;
+
+const $ = id => document.getElementById(id);
+const timerDisplay = $('timerDisplay');
+const statusDisplay = $('statusDisplay');
+const mainBtn = $('mainBtn');
+const resetBtn = $('resetBtn');
+const pomoCount = $('pomoCount');
+const progressCircle = document.querySelector('.progress');
+
+function formatTime(sec) {
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function updateDisplay() {
+  timerDisplay.textContent = formatTime(remaining);
+  // Flash when under 1 minute
+  if (state === 'running' && remaining < 60) {
+    timerDisplay.style.color = Math.floor(Date.now() / 500) % 2 ? '#e74c3c' : '#fff';
+  } else {
+    timerDisplay.style.color = '#fff';
+  }
+
+  // Update progress ring
+  const offset = CIRCUMFERENCE * (1 - remaining / total);
+  progressCircle.setAttribute('stroke-dashoffset', offset);
+}
+
+function updateModeButtons() {
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+}
+
+function updateProgressColor() {
+  const colors = { work: '#e74c3c', break: '#2ecc71', long_break: '#3498db' };
+  progressCircle.setAttribute('stroke', colors[mode] || '#e74c3c');
+}
+
+function getDurationForMode(m) {
+  if (m === 'work') return config.work * 60;
+  if (m === 'break') return config.shortBreak * 60;
+  return config.longBreak * 60;
+}
+
+function switchMode(m) {
+  if (state === 'running') {
+    if (!confirm('计时器正在运行，确定要切换吗？')) return;
+  }
+  stopTimer();
+  mode = m;
+  total = getDurationForMode(m);
+  remaining = total;
+  state = 'idle';
+  mainBtn.textContent = '开始';
+  statusDisplay.textContent = '准备开始';
+  updateModeButtons();
+  updateProgressColor();
+  timerDisplay.style.color = '#fff';
+  updateDisplay();
+}
+
+function stopTimer() {
+  if (intervalId) { clearInterval(intervalId); intervalId = null; }
+}
+
+function startTimer() {
+  state = 'running';
+  mainBtn.textContent = '暂停';
+  statusDisplay.textContent = mode === 'work' ? '专注工作中...' : '休息中...';
+  intervalId = setInterval(tick, 1000);
+}
+
+function pauseTimer() {
+  state = 'paused';
+  mainBtn.textContent = '继续';
+  statusDisplay.textContent = '已暂停';
+  stopTimer();
+}
+
+function toggleTimer() {
+  if (state === 'idle' || state === 'paused') startTimer();
+  else if (state === 'running') pauseTimer();
+}
+
+function resetTimer() {
+  stopTimer();
+  state = 'idle';
+  total = getDurationForMode(mode);
+  remaining = total;
+  mainBtn.textContent = '开始';
+  statusDisplay.textContent = '准备开始';
+  timerDisplay.style.color = '#fff';
+  updateProgressColor();
+  updateDisplay();
+}
+
+function tick() {
+  if (remaining <= 0) {
+    completeTimer();
+    return;
+  }
+  remaining--;
+  updateDisplay();
+}
+
+function completeTimer() {
+  stopTimer();
+  state = 'idle';
+  mainBtn.textContent = '开始';
+
+  if (mode === 'work') {
+    config.completed++;
+    saveConfig();
+    pomoCount.textContent = config.completed;
+    showNotification('🍅 工作时间结束！', '该休息一下了，起来活动活动吧！');
+    statusDisplay.textContent = '工作时间结束 ✓';
+    switchMode('break');
+  } else {
+    showNotification('🎉 休息结束！', '准备好开始下一个番茄了吗？');
+    statusDisplay.textContent = '休息结束 ✓';
+    switchMode('work');
+  }
+}
+
+function showNotification(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '' });
+  }
+  // Play sound using AudioContext
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.5);
+    // Second beep
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.frequency.value = 1100;
+    gain2.gain.setValueAtTime(0.3, ctx.currentTime + 0.2);
+    gain2.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.7);
+    osc2.start(ctx.currentTime + 0.2);
+    osc2.stop(ctx.currentTime + 0.7);
+  } catch (e) {}
+}
+
+function saveConfig() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch (e) {}
+}
+
+function loadSettingsUI() {
+  $('inputWork').value = config.work;
+  $('inputShort').value = config.shortBreak;
+  $('inputLong').value = config.longBreak;
+}
+
+function saveSettings() {
+  const w = parseInt($('inputWork').value);
+  const s = parseInt($('inputShort').value);
+  const l = parseInt($('inputLong').value);
+  if (isNaN(w) || isNaN(s) || isNaN(l) || w < 1 || s < 1 || l < 1) {
+    alert('请输入有效的正整数');
+    return;
+  }
+  config.work = w;
+  config.shortBreak = s;
+  config.longBreak = l;
+  saveConfig();
+  // Reset current mode with new duration
+  total = getDurationForMode(mode);
+  remaining = total;
+  state = 'idle';
+  mainBtn.textContent = '开始';
+  statusDisplay.textContent = '准备开始';
+  updateProgressColor();
+  updateDisplay();
+}
+
+// Event listeners
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+});
+mainBtn.addEventListener('click', toggleTimer);
+resetBtn.addEventListener('click', resetTimer);
+
+$('settingsToggle').addEventListener('click', () => {
+  const panel = $('settingsPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) loadSettingsUI();
+});
+$('settingsSave').addEventListener('click', saveSettings);
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
+  if (e.code === 'Escape') resetTimer();
+});
+
+// Initialize
+pomoCount.textContent = config.completed;
+updateProgressColor();
+updateDisplay();
+
+// Request notification permission
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+</script>
+</body>
+</html>
